@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLanguage } from '../contexts/LanguageContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import LoginModal from './LoginModal'
 import { supabase } from '../lib/supabaseClient'
 import type { User } from '@supabase/supabase-js'
 
@@ -13,7 +12,6 @@ interface UserProfile {
 }
 
 const Navbar = () => {
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   
   const [isAuthLoading, setIsAuthLoading] = useState(true); 
   const [user, setUser] = useState<User | null>(null);
@@ -469,9 +467,42 @@ const Navbar = () => {
                   </div>
                 );
               })}
+
+              {/* Search Icon (Desktop: หลังติดต่อเรา) */}
+              <Link
+                to="/search"
+                aria-label={t('nav_search') || 'ค้นหา'}
+                title={t('nav_search') || 'ค้นหา'}
+                onClick={() => setForceOpenDropdown(null)}
+                className={`p-2 rounded-xl transition-colors flex items-center justify-center ml-1 xl:ml-2 ${
+                  location.pathname === '/search'
+                    ? 'text-primary bg-primary/10'
+                    : 'text-dark hover:text-primary hover:bg-slate-100'
+                }`}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-5 h-5 xl:w-6 xl:h-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+              </Link>
             </div>
 
             <div className="hidden lg:block w-px h-6 bg-slate-300 mx-2 xl:mx-4"></div>
+
+            {/* Search Icon (Mobile: แสดงบน Navbar เลย) */}
+            <Link
+              to="/search"
+              aria-label={t('nav_search') || 'ค้นหา'}
+              title={t('nav_search') || 'ค้นหา'}
+              className={`lg:hidden p-1.5 sm:p-2 rounded-xl transition-colors flex items-center justify-center flex-shrink-0 ${
+                location.pathname === '/search'
+                  ? 'text-primary bg-primary/10'
+                  : 'text-primary hover:bg-slate-100'
+              }`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.2} stroke="currentColor" className="w-6 h-6 sm:w-7 sm:h-7">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+              </svg>
+            </Link>
 
             <div className="flex items-center gap-2">
               {isAuthLoading ? (
@@ -519,19 +550,20 @@ const Navbar = () => {
               ) : (
                 <>
                   {/* 💡 แสดงปุ่มเต็มใบเฉพาะจอใหญ่ (xl ขึ้นไป) */}
-                  <button
-                    onClick={() => setIsLoginModalOpen(true)}
+                  <Link
+                    to="/login"
                     className="hidden xl:flex bg-primary hover:bg-secondary text-white px-4 py-2 text-[0.95rem] font-bold transition-all active:scale-95 shadow-md shadow-primary/10 rounded-xl cursor-pointer">
-                    {t('nav_register') || 'สมัครสมาชิก'}
-                  </button>
+                    {t('nav_register') || 'เข้าสู่ระบบ / สมัครสมาชิก'}
+                  </Link>
                   {/* 💡 แสดงปุ่มย่อรูปไอคอนในมือถือถึงจอ lg เพื่อประหยัดพื้นที่ */}
-                  <button
-                    onClick={() => setIsLoginModalOpen(true)}
+                  <Link
+                    to="/login"
+                    aria-label="Login"
                     className="xl:hidden bg-primary hover:bg-secondary text-white w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center font-bold transition-all active:scale-95 shadow-md shadow-primary/10 rounded-xl cursor-pointer">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 sm:w-6 sm:h-6">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
                     </svg>
-                  </button>
+                  </Link>
                 </>
               )}
             </div>
@@ -547,11 +579,6 @@ const Navbar = () => {
             
           </div>
           
-          <LoginModal 
-            isOpen={isLoginModalOpen} 
-            onClose={() => setIsLoginModalOpen(false)} 
-            defaultTab="login" 
-          />
         </div>
       </nav>
 
@@ -584,9 +611,12 @@ const Navbar = () => {
             ) : (
                <div className="px-6 py-6 sm:py-8 pt-8 sm:pt-10 flex flex-col gap-4 border-b border-slate-100">
                   <span className="text-lg sm:text-xl font-bold text-slate-800">ยินดีต้อนรับสู่ TReN</span>
-                  <button onClick={() => { setIsLoginModalOpen(true); setIsMobileMenuOpen(false); }} className="bg-primary hover:bg-secondary text-white py-2.5 sm:py-3 rounded-xl font-medium text-base sm:text-lg w-full transition-colors cursor-pointer">
+                  <Link
+                    to="/login"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="bg-primary hover:bg-secondary text-white py-2.5 sm:py-3 rounded-xl font-medium text-base sm:text-lg w-full transition-colors cursor-pointer text-center block">
                     {t('nav_register') || 'สมัครสมาชิก / เข้าสู่ระบบ'}
-                  </button>
+                  </Link>
                </div>
             )}
 

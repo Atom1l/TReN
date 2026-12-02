@@ -410,6 +410,9 @@ import { useLanguage } from '../contexts/LanguageContext';
 import ShowcasePreviewModal from '../components/ShowcasePreviewModal';
 import EventPreviewModal from '../components/EventPreviewModal';
 import ResourcePreviewModal from '../components/ResourcePreviewModal';
+import { applyUserSearch, USER_SEARCH_COLUMNS } from '../lib/userSearch';
+import { NO_ROLE, PROFESSIONAL_STATUSES } from '../constants/RegisterOptions';
+import { labelOf, earRoleLabel, PROVINCE_OPTIONS } from '../constants/ProfileOptions';
 
 // 🟢 1. ฟังก์ชันแปลภาษาอัจฉริยะแบบนับสัดส่วนตัวอักษร (Proportion Detection + Retry Trick)
 const translateText = async (text: string, targetLang: string) => {
@@ -636,19 +639,16 @@ export default function SearchPage() {
     resources: [] as any[]
   });
 
-  const getPositionName = (val: string) => {
-    if (!val) return 'User';
-    const positionMap: Record<string, { th: string, en: string }> = {
-      'teacher': { th: 'ครู', en: 'Teacher' },
-      'assistant_teacher': { th: 'ครูผู้ช่วย', en: 'Assistant Teacher' },
-      'nanny': { th: 'พี่เลี้ยง', en: 'Nanny' },
-      'director': { th: 'ผู้อำนวยการ', en: 'Director' },
-      'deputy_director': { th: 'รองผู้อำนวยการ', en: 'Deputy Director' },
-      'admin': { th: 'ผู้ดูแลระบบ', en: 'Admin' }
-    };
-    const lowerVal = val.toLowerCase();
-    if (positionMap[lowerVal]) return language === 'th' ? positionMap[lowerVal].th : positionMap[lowerVal].en;
-    return val.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  // ข้อมูลที่ใช้แสดงในการ์ดสมาชิก (บทบาท EAR > สถานะวิชาชีพ, โรงเรียน · จังหวัด)
+  const getUserInfo = (u: any) => {
+    const roles = ((u.ear_roles || []) as string[])
+      .filter((r) => r !== NO_ROLE)
+      .map((r) => earRoleLabel(r, language))
+      .join(' · ');
+    const status = labelOf(PROFESSIONAL_STATUSES, u.professional_status, language);
+    const province = labelOf(PROVINCE_OPTIONS, u.province, language);
+    const school = [u.school_name, province].filter(Boolean).join(' · ');
+    return { roles, status, school };
   };
 
   const performSearch = async (searchQuery: string) => {
@@ -672,7 +672,7 @@ export default function SearchPage() {
       let blogsQuery = supabase.from('blogs').select('id, title, thumbnail_url, created_at').eq('status', 'published').limit(15);
       let showcasesQuery = supabase.from('showcases').select('*').eq('status', 'published').limit(15);
       let eventsQuery = supabase.from('events').select('*').eq('event_state', 'published').limit(15);
-      let usersQuery = supabase.from('user').select('id, first_name, last_name, profilepic, role, position').limit(15);
+      let usersQuery = supabase.from('user').select(USER_SEARCH_COLUMNS).order('first_name').limit(30);
       let resourcesQuery = supabase.from('resources').select('*').eq('status', 'published').limit(15);
 
       if (!isIntentBlog) blogsQuery = blogsQuery.ilike('title', `%${safeSearch}%`);
@@ -680,16 +680,8 @@ export default function SearchPage() {
       if (!isIntentEvent) eventsQuery = eventsQuery.ilike('title', `%${safeSearch}%`);
       if (!isIntentResource) resourcesQuery = resourcesQuery.or(`title.ilike.${orSearchFormat},description.ilike.${orSearchFormat}`);
       
-      if (!isIntentUser) {
-        const nameParts = safeSearch.split(' ');
-        if (nameParts.length > 1) {
-          usersQuery = usersQuery
-            .ilike('first_name', `%${nameParts[0]}%`)
-            .ilike('last_name', `%${nameParts.slice(1).join(' ')}%`);
-        } else {
-          usersQuery = usersQuery.or(`first_name.ilike.${orSearchFormat},last_name.ilike.${orSearchFormat}`);
-        }
-      }
+      // ค้นสมาชิก: ชื่อ/นามสกุล/โรงเรียน/จังหวัด/บทบาท EAR/สถานะ ฯลฯ (ดู lib/userSearch.ts)
+      if (!isIntentUser) usersQuery = applyUserSearch(usersQuery, safeSearch);
 
       const [
         { data: blogsData, error: blogsError },
@@ -700,6 +692,7 @@ export default function SearchPage() {
       ] = await Promise.all([blogsQuery, showcasesQuery, eventsQuery, usersQuery, resourcesQuery]);
 
       if (resourcesError) console.error("🚨 Error Resource:", resourcesError);
+      if (usersError) console.error('🚨 Error Users:', usersError);
 
       setResults({
         blogs: blogsData || [],
@@ -839,9 +832,19 @@ export default function SearchPage() {
                       <div className="w-14 h-14 bg-[#1e3a8a] text-white rounded-full flex items-center justify-center font-bold text-xl overflow-hidden shrink-0">
                         {u.profilepic ? <img src={u.profilepic} className="w-full h-full object-cover" alt="pic" /> : u.first_name?.charAt(0)}
                       </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800 group-hover:text-[#1e3a8a] transition-colors">{u.first_name} {u.last_name}</h3>
-                        <p className="text-sm text-slate-500 capitalize">{getPositionName(u.position)}</p>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-800 group-hover:text-[#1e3a8a] transition-colors truncate">{u.first_name} {u.last_name}</h3>
+                        {(() => {
+                          const info = getUserInfo(u);
+                          return (
+                            <>
+                              {(info.roles || info.status) && (
+                                <p className="text-sm text-[#1e3a8a] font-medium truncate">{info.roles || info.status}</p>
+                              )}
+                              {info.school && <p className="text-sm text-slate-500 truncate">{info.school}</p>}
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
                   ))}

@@ -2,23 +2,75 @@
 import { useState, useEffect } from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { supabase } from '../../lib/supabaseClient';
-import { THAI_PROVINCES } from '../../constants/Province';
 import { TEACHER_RANKS } from '../../constants/TeacherRanks';
+import {
+  MEMBER_TYPES,
+  PROFESSIONAL_STATUSES,
+  SCHOOL_TYPES,
+  SCHOOL_SIZES,
+  TEACHING_LEVELS,
+  SUBJECT_GROUPS,
+  NO_ROLE,
+} from '../../constants/RegisterOptions';
+import {
+  labelOf,
+  labelWithOther,
+  earRoleLabel,
+  groupTrainings,
+  optLabel,
+  PROVINCE_OPTIONS,
+  OTHER_UNSURE,
+} from '../../constants/ProfileOptions';
 
 // กำหนด Type ของข้อมูล User
 interface UserData {
   id: string;
   first_name: string;
   last_name: string;
-  school_name: string;
-  province: string;
-  position: string;
+  school_name: string | null;
+  province: string | null;
   email: string;
   register_date: string;
-  rank: string;
+  profilepic?: string | null;
+  bio: string | null;
+  rank: string | null;
   role: string;
-  profilepic?: string;
+  phone: string | null;
+  professional_status: string | null;
+  school_type: string | null;
+  school_type_other: string | null;
+  school_size: string | null;
+  teaching_level: string | null;
+  teaching_level_other: string | null;
+  subject_group: string | null;
+  subject_group_other: string | null;
+  member_type: string | null;
+  training_years: string[] | null;
+  ear_roles: string[] | null;
 }
+
+// คอลัมน์ทั้งหมดของตาราง user (ไม่มี position แล้ว)
+const USER_COLUMNS =
+  'id, first_name, last_name, school_name, province, email, register_date, profilepic, bio, rank, role, phone, ' +
+  'professional_status, school_type, school_type_other, school_size, teaching_level, teaching_level_other, ' +
+  'subject_group, subject_group_other, member_type, training_years, ear_roles';
+
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section className="mb-8">
+    <h4 className="text-[#1e3a8a] font-bold text-lg sm:text-xl mb-4 flex items-center gap-3">
+      {title}
+      <span className="flex-1 border-t border-slate-200" />
+    </h4>
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-5 gap-x-6 lg:gap-x-12">{children}</div>
+  </section>
+);
+
+const Field = ({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) => (
+  <div className={wide ? 'sm:col-span-2' : ''}>
+    <p className="text-slate-500 text-sm sm:text-base font-semibold mb-1">{label}</p>
+    <div className="text-[#1e3a8a] font-medium text-base sm:text-lg break-words">{children}</div>
+  </div>
+);
 
 const AdminUsers = () => {
   const { t, language } = useLanguage();
@@ -30,6 +82,12 @@ const AdminUsers = () => {
   const [selectedUser, setSelectedUser] = useState<UserData | null>(null);
   const [userStats, setUserStats] = useState({ blogs: 0, showcases: 0, events: 0 });
   const [isStatsLoading, setIsStatsLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  // ผู้ใช้ที่กำลังล็อกอิน (ใช้ตัดสินว่าแสดงปุ่มลบบัญชีได้ไหม)
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
+  const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; user: UserData | null }>({ isOpen: false, user: null });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // 🟢 1. เพิ่ม State สำหรับจัดการ Modal ยืนยันการแบน และ แจ้งเตือน
   const [alertModal, setAlertModal] = useState({ isOpen: false, type: 'success', message: '' });
@@ -56,16 +114,9 @@ const AdminUsers = () => {
   };
 
   // --- Helper Functions ---
-  const getProvinceName = (val: string) => {
-    if (!val) return '-';
-    if (language === 'th') {
-      const found = THAI_PROVINCES.find((p: { value: string; }) => p.value === val);
-      return found ? found.label : val;
-    }
-    return val.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  };
+  const getProvinceName = (val?: string | null) => labelOf(PROVINCE_OPTIONS, val, language) || '-';
 
-  const getRankName = (val: string) => {
+  const getRankName = (val?: string | null) => {
     if (!val) return '-';
     if (language === 'th') {
       const found = TEACHER_RANKS.find(r => r.value === val);
@@ -81,18 +132,6 @@ const AdminUsers = () => {
       'k5_special_expert': 'Special Expert Teacher (K5)'
     };
     return rankEnMap[val] || val;
-  };
-
-  const getPositionName = (val: string) => {
-    if (!val) return '-';
-    const positionMap: Record<string, { th: string, en: string }> = {
-      'teacher': { th: 'ครู', en: 'Teacher' },
-      'assistant_teacher': { th: 'ครูผู้ช่วย', en: 'Assistant Teacher' }
-    };
-    if (positionMap[val]) {
-      return language === 'th' ? positionMap[val].th : positionMap[val].en;
-    }
-    return val.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
   // 🟢 ฟังก์ชันสำหรับแปลง Role ภาษาโค้ด เป็น ภาษาคน
@@ -114,13 +153,15 @@ const AdminUsers = () => {
       try {
         const { data, error } = await supabase
           .from('user')
-          .select('id, first_name, last_name, school_name, province, position, email, register_date, rank, role, profilepic')
+          .select(USER_COLUMNS)
           .order('register_date', { ascending: false }); 
 
         if (error) throw error;
-        if (data) setUsers(data);
+        if (data) setUsers(data as unknown as UserData[]);
+        setLoadError('');
       } catch (error) {
         console.error("Error fetching users:", error);
+        setLoadError((error as any)?.message || String(error));
       } finally {
         setIsLoading(false);
       }
@@ -128,6 +169,25 @@ const AdminUsers = () => {
 
     fetchUsers();
   }, []);
+
+  useEffect(() => {
+    const loadCurrentUser = async () => {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return;
+      const { data } = await supabase.from('user').select('role').eq('id', authUser.id).single();
+      setCurrentUser({ id: authUser.id, role: String(data?.role || '').toLowerCase() });
+    };
+    loadCurrentUser();
+  }, []);
+
+  // ลบบัญชีได้เฉพาะ admin / developer, ลบตัวเองไม่ได้, admin ลบ developer ไม่ได้ (ฝั่งฐานข้อมูลตรวจซ้ำอีกชั้น)
+  const canDeleteUser = (target: UserData) => {
+    if (!currentUser) return false;
+    if (!['admin', 'developer'].includes(currentUser.role)) return false;
+    if (target.id === currentUser.id) return false;
+    if (String(target.role).toLowerCase() === 'developer' && currentUser.role !== 'developer') return false;
+    return true;
+  };
 
   const fetchUserStats = async (userId: string) => {
     setIsStatsLoading(true);
@@ -207,6 +267,27 @@ const AdminUsers = () => {
     } catch (error: any) {
       console.error("Error updating user status:", error);
       showAlert('error', error.message || 'เกิดข้อผิดพลาดในการดำเนินการ');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    const target = deleteModal.user;
+    if (!target) return;
+    setIsDeleting(true);
+    try {
+      // ฟังก์ชันนี้ต้องสร้างใน Supabase ก่อน (ดูไฟล์ admin_delete_user.sql)
+      const { error } = await supabase.rpc('admin_delete_user', { target_user_id: target.id });
+      if (error) throw error;
+
+      setUsers((prev) => prev.filter((u) => u.id !== target.id));
+      setSelectedUser(null);
+      setDeleteModal({ isOpen: false, user: null });
+      showAlert('success', t('admin_users_delete_success'));
+    } catch (error: any) {
+      console.error('Error deleting user:', error);
+      showAlert('error', `${t('admin_users_delete_failed')}${error?.message ? `: ${error.message}` : ''}`);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -385,6 +466,41 @@ const AdminUsers = () => {
         </div>
       )}
 
+      {/* Modal ยืนยันการลบบัญชี */}
+      {deleteModal.isOpen && deleteModal.user && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 flex flex-col w-full max-w-sm animate-scale-in text-center">
+            <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-8 h-8">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-bold text-slate-800 mb-2">{t('admin_users_delete_title')}</h3>
+            <p className="text-slate-500 text-md mb-6 leading-relaxed">
+              {t('admin_users_delete_confirm_text')}<br />
+              <strong>{deleteModal.user.first_name} {deleteModal.user.last_name}</strong>?<br />
+              <span className="text-xs text-red-500 mt-2 block">{t('admin_users_delete_warning')}</span>
+            </p>
+            <div className="flex gap-3 w-full">
+              <button
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="flex-1 bg-red-500 hover:bg-red-600 disabled:bg-red-300 text-white font-bold py-3 rounded-xl transition-colors shadow-sm cursor-pointer disabled:cursor-not-allowed"
+              >
+                {isDeleting ? t('admin_users_deleting') : t('admin_users_delete_account')}
+              </button>
+              <button
+                onClick={() => setDeleteModal({ isOpen: false, user: null })}
+                disabled={isDeleting}
+                className="flex-1 bg-slate-100 text-slate-700 font-bold py-3 rounded-xl hover:bg-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {t('cancel') || 'ยกเลิก'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header & Search Bar */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 sm:mb-8">
         <div className="flex items-center gap-3">
@@ -443,6 +559,8 @@ const AdminUsers = () => {
             <tbody className="divide-y divide-slate-200">
               {isLoading ? (
                 <tr><td colSpan={6} className="px-4 py-6 sm:px-6 sm:py-8 text-center text-slate-500 font-medium">Loading users...</td></tr>
+              ) : loadError ? (
+                <tr><td colSpan={6} className="px-4 py-6 sm:px-6 sm:py-8 text-center text-red-500 font-medium whitespace-normal">{t('admin_users_load_failed')}: {loadError}</td></tr>
               ) : currentItems.length > 0 ? ( 
                 currentItems.map((user) => (
                   <tr key={user.id} className="hover:bg-slate-50 transition-colors text-slate-800 font-medium">
@@ -578,51 +696,74 @@ const AdminUsers = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-5 sm:gap-y-6 lg:gap-y-8 gap-x-6 lg:gap-x-12 mb-8 sm:mb-10">
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('email') || 'Email Address'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg break-all">{selectedUser.email || '-'}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('joined_date') || 'Joined Date'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg">{formatFullDate(selectedUser.register_date)}</p>
-                </div>
-                
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('school') || 'School'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg leading-tight">{selectedUser.school_name || '-'}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('province') || 'Province'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg">{getProvinceName(selectedUser.province)}</p>
-                </div>
+              {(() => {
+                const u = selectedUser;
+                const earRoles = (u.ear_roles || []).filter((r) => r !== NO_ROLE);
+                const trainingGroups = groupTrainings(u.training_years);
+                const dash = '-';
 
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('position') || 'Position'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg capitalize">{getPositionName(selectedUser.position)}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('academic_rank') || 'Academic Rank'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg capitalize">{getRankName(selectedUser.rank)}</p>
-                </div>
+                return (
+                  <>
+                    <Section title={t('admin_users_account_info')}>
+                      <Field label={t('email') || 'Email Address'}><span className="break-all">{u.email || dash}</span></Field>
+                      <Field label={t('edit_profile_page_phone')}>{u.phone || dash}</Field>
+                      <Field label={t('role') || 'Role'}>{getRoleDisplayName(u.role)}</Field>
+                      <Field label={t('admin_users_member_type')}>{labelOf(MEMBER_TYPES, u.member_type, language) || dash}</Field>
+                      <Field label={t('joined_date') || 'Joined Date'}>{formatFullDate(u.register_date)}</Field>
+                    </Section>
 
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('total_blogs') || 'Total Blogs'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg">
-                    {isStatsLoading ? '...' : `${userStats.blogs} ${t('post_count') || 'Posts'}`}
-                  </p> 
-                </div>
-                <div>
-                  <p className="text-slate-500 text-sm sm:text-base lg:text-lg font-semibold mb-1">{t('total_showcases') || 'Total Showcases'}</p>
-                  <p className="text-[#1e3a8a] font-medium text-base sm:text-lg">
-                    {isStatsLoading ? '...' : `${userStats.showcases} ${t('showcase_count') || 'Works'}`}
-                  </p> 
-                </div>
-              </div>
+                    <Section title={t('edit_profile_page_section_school')}>
+                      <Field label={t('school') || 'School'} wide>{u.school_name || dash}</Field>
+                      <Field label={t('province') || 'Province'}>{getProvinceName(u.province)}</Field>
+                      <Field label={t('profile_page_school_type')}>{labelWithOther(SCHOOL_TYPES, u.school_type, u.school_type_other, language) || dash}</Field>
+                      <Field label={t('profile_page_school_size')}>{labelOf(SCHOOL_SIZES, u.school_size, language) || dash}</Field>
+                    </Section>
+
+                    <Section title={t('edit_profile_page_section_professional')}>
+                      <Field label={t('profile_page_professional_status')}>{labelOf(PROFESSIONAL_STATUSES, u.professional_status, language) || dash}</Field>
+                      <Field label={t('academic_rank') || 'Academic Rank'}>{getRankName(u.rank)}</Field>
+                      <Field label={t('profile_page_teaching_level')}>{labelWithOther(TEACHING_LEVELS, u.teaching_level, u.teaching_level_other, language) || dash}</Field>
+                      <Field label={t('profile_page_subject_group')}>{labelWithOther(SUBJECT_GROUPS, u.subject_group, u.subject_group_other, language) || dash}</Field>
+                    </Section>
+
+                    <Section title={t('profile_page_ear_title')}>
+                      <Field label={t('profile_page_current_role')} wide>
+                        {earRoles.length > 0 ? earRoles.map((r) => earRoleLabel(r, language)).join(', ') : earRoleLabel(NO_ROLE, language)}
+                      </Field>
+                      <Field label={t('profile_page_ear_training')} wide>
+                        {trainingGroups.length === 0 ? (
+                          <span className="text-slate-400 font-normal">{t('profile_page_no_training')}</span>
+                        ) : (
+                          <div className="space-y-2">
+                            {trainingGroups.map((g) => {
+                              const unsure = g.items.find((i) => i.value === OTHER_UNSURE);
+                              const heading = g.year
+                                ? `${t('profile_page_year')} ${g.year}`
+                                : unsure ? optLabel(unsure, language) : t('profile_page_other');
+                              const subItems = g.items.filter((i) => i.value !== OTHER_UNSURE);
+                              return (
+                                <div key={g.year || 'other'}>
+                                  <p className="font-semibold text-slate-800 text-base">{heading}</p>
+                                  {subItems.length > 0 && (
+                                    <ul className="list-[circle] pl-6 text-slate-600 text-base font-normal">
+                                      {subItems.map((i) => <li key={i.value}>{optLabel(i, language)}</li>)}
+                                    </ul>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </Field>
+                    </Section>
+                  </>
+                );
+              })()}
 
               <hr className="border-slate-200 mb-6 sm:mb-8" />
 
               {/* 🟢 5. เปลี่ยนปุ่ม Ban User ให้สั่งเปิด Modal แทนการ Alert และรองรับการปลดแบน */}
+              <div className="flex flex-col sm:flex-row gap-3">
               {selectedUser.role === 'banned' ? (
                 <button 
                   onClick={() => setBanModal({ isOpen: true, user: selectedUser, action: 'unban' })}
@@ -638,6 +779,16 @@ const AdminUsers = () => {
                   {t('ban_user') || 'ระงับบัญชีผู้ใช้งาน'}
                 </button>
               )}
+
+              {canDeleteUser(selectedUser) && (
+                <button
+                  onClick={() => setDeleteModal({ isOpen: true, user: selectedUser })}
+                  className="w-full sm:w-auto bg-white border border-red-300 text-red-600 hover:bg-red-50 px-6 sm:px-8 py-3 rounded-xl font-bold text-base sm:text-lg transition-colors cursor-pointer"
+                >
+                  {t('admin_users_delete_account')}
+                </button>
+              )}
+              </div>
 
             </div>
           </div>

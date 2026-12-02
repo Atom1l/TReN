@@ -49,6 +49,8 @@ import MemberWorkDetail from './pages/MemberWorkDetail'
 import AllMemberWorks from './pages/AllMemberWorks'
 import SirawitArticle from './pages/training_details/Sirawit_ArticleDetail'
 import ResearchArchive from './pages/ResearchArchive'
+import AuthPage from './pages/AuthPage'
+import EditProfile from './pages/EditProfile'
 
 function App() {
   return (
@@ -60,6 +62,8 @@ function App() {
             <Routes>
               {/* 2. เรียกใช้หน้า Home ตัวใหม่ตรงนี้ */}
               <Route path="/" element={<Home />} />
+              <Route path="/login" element={<AuthPage defaultTab="login" />} />
+              <Route path="/register" element={<AuthPage defaultTab="register" />} />
               
               {/* สร้างหน้าอื่นๆ ไว้ชั่วคราว (Placeholder) */}
               <Route path="/events" element={<Events />} />
@@ -69,6 +73,7 @@ function App() {
               <Route path="/about" element={<div className="px-16 py-10 text-2xl font-bold">นี่คือหน้า เกี่ยวกับเรา</div>} />
               
               <Route path='/profile' element={<Profile />} />
+              <Route path="/edit-profile" element={<EditProfile />} />
               <Route path="/create/blog" element={<CreateBlog />} />
               <Route path="/edit/blog/:id" element={<CreateBlog />} /> {/* แยกไว้สำหรับการแก้ไขบล็อก */}
 

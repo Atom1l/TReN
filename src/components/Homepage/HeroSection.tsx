@@ -44,7 +44,7 @@ const HeroSection = () => {
 
           {/* 2. ปุ่มทั้ง 3 */}
           <div className="flex flex-col md:flex-row flex-wrap gap-4 md:gap-6 items-center justify-center mt-12">
-            <Link to="/register" className="w-full md:w-auto bg-[#1e3a8a] text-white font-bold text-xl md:text-2xl px-8 py-4 md:py-5 rounded-2xl hover:bg-blue-900 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-center">
+            <Link to="/login" className="w-full md:w-auto bg-[#1e3a8a] text-white font-bold text-xl md:text-2xl px-8 py-4 md:py-5 rounded-2xl hover:bg-blue-900 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-center">
               {t('hero_btn_register') || 'สมัครเข้าร่วมเครือข่าย'}
             </Link>
             <Link to="/knowledge" className="w-full md:w-auto bg-[#1e3a8a] text-white font-bold text-xl md:text-2xl px-8 py-4 md:py-5 rounded-2xl hover:bg-blue-900 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-center">
