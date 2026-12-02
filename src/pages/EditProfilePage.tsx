@@ -1,17 +1,24 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabaseClient';
-import { THAI_PROVINCES } from '../constants/Province';
 import { TEACHER_RANKS } from '../constants/TeacherRanks';
 import {
+  PROFESSIONAL_STATUSES,
+  SCHOOL_TYPES,
+  SCHOOL_SIZES,
+  TEACHING_LEVELS,
+  SUBJECT_GROUPS,
+  TRAINING_YEAR_GROUPS,
+  NO_ROLE,
+} from '../constants/RegisterOptions';
+import {
   type Option,
-  EAR_ROLE_OPTIONS,
-  PROFESSIONAL_STATUS_OPTIONS,
-  SCHOOL_TYPE_OPTIONS,
-  SCHOOL_SIZE_OPTIONS,
-  TEACHING_LEVEL_OPTIONS,
-  SUBJECT_GROUP_OPTIONS,
+  optLabel,
+  earRoleLabel,
+  PROVINCE_OPTIONS,
+  SELECTABLE_EAR_ROLES,
 } from '../constants/ProfileOptions';
 
 const inputCls =
@@ -54,8 +61,9 @@ const emptyForm: FormState = {
   ear_roles: [], training_years: [], password: '',
 };
 
-const EditProfile = () => {
+const EditProfilePage = () => {
   const navigate = useNavigate();
+  const { t, language } = useLanguage();
 
   const [form, setForm] = useState<FormState>(emptyForm);
   const [userId, setUserId] = useState('');
@@ -65,7 +73,6 @@ const EditProfile = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [yearInput, setYearInput] = useState('');
   const [alertInfo, setAlertInfo] = useState({ show: false, type: 'success', message: '' });
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -82,7 +89,7 @@ const EditProfile = () => {
     const load = async () => {
       const { data: { user: authUser } } = await supabase.auth.getUser();
       if (!authUser) {
-        navigate(-1);
+        navigate('/login');
         return;
       }
       setUserId(authUser.id);
@@ -100,7 +107,7 @@ const EditProfile = () => {
 
       if (error || !data) {
         console.error('Error loading profile:', error);
-        showAlert('error', 'ไม่สามารถโหลดข้อมูลได้');
+        showAlert('error', t('edit_profile_page_err_load'));
         setIsLoading(false);
         return;
       }
@@ -124,7 +131,7 @@ const EditProfile = () => {
         teaching_level_other: d.teaching_level_other || '',
         subject_group: d.subject_group || '',
         subject_group_other: d.subject_group_other || '',
-        ear_roles: (d.ear_roles || []).filter((r: string) => r !== 'no_role'),
+        ear_roles: (d.ear_roles || []).filter((r: string) => r !== NO_ROLE),
         training_years: d.training_years || [],
         password: '',
       });
@@ -149,45 +156,30 @@ const EditProfile = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      showAlert('error', 'รองรับเฉพาะไฟล์ JPG, PNG และ WEBP เท่านั้น');
+      showAlert('error', t('edit_profile_page_err_file_type'));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      showAlert('error', 'ขนาดไฟล์ต้องไม่เกิน 5MB');
+      showAlert('error', t('edit_profile_page_err_file_size'));
       return;
     }
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
   };
 
-  const toggleEarRole = (value: string) => {
+  // สลับค่าใน array (ใช้กับ ear_roles และ training_years)
+  const toggleInArray = (field: 'ear_roles' | 'training_years', value: string) => {
     setForm((prev) => ({
       ...prev,
-      ear_roles: prev.ear_roles.includes(value)
-        ? prev.ear_roles.filter((r) => r !== value)
-        : [...prev.ear_roles, value],
+      [field]: prev[field].includes(value)
+        ? prev[field].filter((v) => v !== value)
+        : [...prev[field], value],
     }));
-  };
-
-  const addYear = () => {
-    const y = yearInput.trim();
-    if (!/^\d{4}$/.test(y)) {
-      showAlert('error', 'กรุณากรอกปีเป็นตัวเลข 4 หลัก เช่น 2567');
-      return;
-    }
-    if (!form.training_years.includes(y)) {
-      setForm((prev) => ({ ...prev, training_years: [...prev.training_years, y].sort() }));
-    }
-    setYearInput('');
-  };
-
-  const removeYear = (y: string) => {
-    setForm((prev) => ({ ...prev, training_years: prev.training_years.filter((x) => x !== y) }));
   };
 
   const handleSave = async () => {
     if (!form.first_name.trim() || !form.last_name.trim()) {
-      showAlert('error', 'กรุณากรอกชื่อและนามสกุล');
+      showAlert('error', t('edit_profile_page_err_name_required'));
       return;
     }
 
@@ -234,7 +226,7 @@ const EditProfile = () => {
           teaching_level_other: form.teaching_level === 'other' ? nz(form.teaching_level_other) : null,
           subject_group: nz(form.subject_group),
           subject_group_other: form.subject_group === 'other' ? nz(form.subject_group_other) : null,
-          ear_roles: form.ear_roles.length > 0 ? form.ear_roles : ['no_role'],
+          ear_roles: form.ear_roles.length > 0 ? form.ear_roles : [NO_ROLE],
           training_years: form.training_years,
         })
         .eq('id', userId);
@@ -246,24 +238,24 @@ const EditProfile = () => {
       }
 
       window.dispatchEvent(new Event('profileUpdated'));
-      showAlert('success', 'บันทึกข้อมูลเรียบร้อยแล้ว', 1500);
+      showAlert('success', t('edit_profile_page_save_success'), 1500);
       setTimeout(() => navigate('/profile'), 1200);
     } catch (error: any) {
       console.error('Error updating profile:', error);
-      showAlert('error', `เกิดข้อผิดพลาด: ${error.message}`);
+      showAlert('error', `${t('edit_profile_page_err_prefix')} ${error.message}`);
     } finally {
       setIsSaving(false);
     }
   };
 
   // select ธรรมดา
-  const renderSelect = (label: string, name: keyof FormState, options: Option[], placeholder: string) => (
+  const renderSelect = (label: string, name: keyof FormState, options: readonly Option[], placeholder: string) => (
     <div>
       <label className={labelCls}>{label}</label>
       <select name={name} value={form[name] as string} onChange={handleChange} className={`${inputCls} cursor-pointer`}>
         <option value="">{placeholder}</option>
         {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
+          <option key={o.value} value={o.value}>{optLabel(o, language)}</option>
         ))}
       </select>
     </div>
@@ -274,7 +266,7 @@ const EditProfile = () => {
     label: string,
     name: keyof FormState,
     otherName: keyof FormState,
-    options: Option[],
+    options: readonly Option[],
     placeholder: string
   ) => (
     <div>
@@ -285,7 +277,7 @@ const EditProfile = () => {
           name={otherName}
           value={form[otherName] as string}
           onChange={handleChange}
-          placeholder="โปรดระบุ"
+          placeholder={t('edit_profile_page_other_placeholder')}
           className={`${inputCls} mt-2`}
         />
       )}
@@ -295,12 +287,18 @@ const EditProfile = () => {
   if (isLoading) {
     return (
       <div className="flex-1 bg-[#F8FAFC] min-h-screen flex items-center justify-center">
-        <div className="text-[#1e3a8a] text-xl font-bold animate-pulse">กำลังโหลดข้อมูล...</div>
+        <div className="text-[#1e3a8a] text-xl font-bold animate-pulse">{t('loading_profile')}</div>
       </div>
     );
   }
 
   const displayImage = previewUrl || currentPic;
+
+  // ภาษาอังกฤษเรียงตามตัวอักษร A–Z, ภาษาไทยใช้ลำดับเดิม
+  const provinceOptions =
+    language === 'en'
+      ? [...PROVINCE_OPTIONS].sort((a, b) => (a.labelEn || '').localeCompare(b.labelEn || ''))
+      : PROVINCE_OPTIONS;
 
   return (
     <div className="flex-1 bg-[#F8FAFC] min-h-screen pb-24 relative">
@@ -319,13 +317,13 @@ const EditProfile = () => {
           onClick={() => navigate(-1)}
           className="text-slate-500 hover:text-[#1e3a8a] text-sm font-medium mb-3 cursor-pointer"
         >
-          ← กลับไปหน้าโปรไฟล์
+          {t('edit_profile_page_back')}
         </button>
-        <h1 className="text-3xl font-bold text-[#1e3a8a] mb-10">แก้ไขข้อมูลโปรไฟล์</h1>
+        <h1 className="text-3xl font-bold text-[#1e3a8a] mb-10">{t('edit_profile_page_title')}</h1>
 
         {/* ================= ข้อมูลส่วนตัว ================= */}
         <section className="mb-10">
-          <SectionHeading title="ข้อมูลส่วนตัว" />
+          <SectionHeading title={t('edit_profile_page_section_personal')} />
 
           <div className="flex items-center gap-6 mb-6">
             <div className="w-20 h-20 bg-[#1e3a8a] rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-md overflow-hidden">
@@ -340,141 +338,120 @@ const EditProfile = () => {
               onClick={() => fileInputRef.current?.click()}
               className="border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
             >
-              เปลี่ยนรูปโปรไฟล์
+              {t('edit_profile_page_change_photo')}
             </button>
-            {selectedFile && <span className="text-xs text-emerald-600 font-medium">เลือกไฟล์แล้ว: {selectedFile.name}</span>}
+            {selectedFile && <span className="text-xs text-emerald-600 font-medium">{t('edit_profile_page_file_selected')} {selectedFile.name}</span>}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
-              <label className={labelCls}>ชื่อ</label>
+              <label className={labelCls}>{t('edit_profile_page_first_name')}</label>
               <input type="text" name="first_name" value={form.first_name} onChange={handleChange} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>นามสกุล</label>
+              <label className={labelCls}>{t('edit_profile_page_last_name')}</label>
               <input type="text" name="last_name" value={form.last_name} onChange={handleChange} className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>เบอร์โทรศัพท์</label>
+              <label className={labelCls}>{t('edit_profile_page_phone')}</label>
               <input type="tel" name="phone" value={form.phone} onChange={handleChange} className={inputCls} />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>เกี่ยวกับสมาชิก (About Me)</label>
+            <label className={labelCls}>{t('edit_profile_page_about_label')}</label>
             <textarea
               name="bio"
               value={form.bio}
               onChange={handleChange}
               rows={5}
-              placeholder="แนะนำตัวโดยย่อ ประวัติการสอน และความสนใจด้านการวิจัยในชั้นเรียนและการพัฒนาวิชาชีพครู"
+              placeholder={t('edit_profile_page_about_placeholder')}
               className={`${inputCls} resize-none`}
             />
           </div>
         </section>
 
-        {/* ================= หน่วยงาน ================= */}
+        {/* ================= โรงเรียน / หน่วยงาน ================= */}
         <section className="mb-10">
-          <SectionHeading title="โรงเรียน / หน่วยงาน" />
+          <SectionHeading title={t('edit_profile_page_section_school')} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className={labelCls}>ชื่อโรงเรียน / หน่วยงาน</label>
+              <label className={labelCls}>{t('edit_profile_page_school_name')}</label>
               <input type="text" name="school_name" value={form.school_name} onChange={handleChange} className={inputCls} />
             </div>
-            {renderSelect('จังหวัด', 'province', THAI_PROVINCES, 'เลือกจังหวัด')}
-            {renderSelectWithOther('ประเภทสถานศึกษา', 'school_type', 'school_type_other', SCHOOL_TYPE_OPTIONS, 'เลือกประเภทสถานศึกษา')}
-            {renderSelect('ขนาดสถานศึกษา', 'school_size', SCHOOL_SIZE_OPTIONS, 'เลือกขนาดสถานศึกษา')}
+            {renderSelect(t('edit_profile_page_province'), 'province', provinceOptions, t('edit_profile_page_select_province'))}
+            {renderSelectWithOther(t('edit_profile_page_school_type'), 'school_type', 'school_type_other', SCHOOL_TYPES, t('edit_profile_page_select_school_type'))}
+            {renderSelect(t('edit_profile_page_school_size'), 'school_size', SCHOOL_SIZES, t('edit_profile_page_select_school_size'))}
           </div>
         </section>
 
         {/* ================= ข้อมูลวิชาชีพ ================= */}
         <section className="mb-10">
-          <SectionHeading title="บทบาทและข้อมูลการสอน" />
+          <SectionHeading title={t('edit_profile_page_section_professional')} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {renderSelect('บทบาทปัจจุบัน', 'professional_status', PROFESSIONAL_STATUS_OPTIONS, 'เลือกบทบาท')}
-            {renderSelect('วิทยฐานะ', 'rank', TEACHER_RANKS, 'เลือกวิทยฐานะ')}
-            {renderSelectWithOther('ระดับชั้นที่สอน', 'teaching_level', 'teaching_level_other', TEACHING_LEVEL_OPTIONS, 'เลือกระดับชั้น')}
-            {renderSelectWithOther('กลุ่มสาระการเรียนรู้', 'subject_group', 'subject_group_other', SUBJECT_GROUP_OPTIONS, 'เลือกกลุ่มสาระ')}
+            {renderSelect(t('edit_profile_page_professional_status'), 'professional_status', PROFESSIONAL_STATUSES, t('edit_profile_page_select_professional_status'))}
+            {renderSelect(t('edit_profile_page_rank'), 'rank', TEACHER_RANKS, t('edit_profile_page_select_rank'))}
+            {renderSelectWithOther(t('edit_profile_page_teaching_level'), 'teaching_level', 'teaching_level_other', TEACHING_LEVELS, t('edit_profile_page_select_teaching_level'))}
+            {renderSelectWithOther(t('edit_profile_page_subject_group'), 'subject_group', 'subject_group_other', SUBJECT_GROUPS, t('edit_profile_page_select_subject_group'))}
           </div>
         </section>
 
         {/* ================= EAR ================= */}
         <section className="mb-10">
-          <SectionHeading title="ประสบการณ์ด้านการวิจัยและ EAR" />
+          <SectionHeading title={t('edit_profile_page_section_ear')} />
 
-          <div className="mb-6">
-            <label className={labelCls}>บทบาทใน EAR</label>
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-8">
-              {EAR_ROLE_OPTIONS.map((o) => (
+          <div className="mb-8">
+            <label className={labelCls}>{t('edit_profile_page_ear_current_roles')}</label>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-x-8">
+              {SELECTABLE_EAR_ROLES.map((o) => (
                 <label key={o.value} className="flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
                   <input
                     type="checkbox"
                     checked={form.ear_roles.includes(o.value)}
-                    onChange={() => toggleEarRole(o.value)}
+                    onChange={() => toggleInArray('ear_roles', o.value)}
                     className="w-4 h-4 accent-[#1e3a8a] cursor-pointer"
                   />
-                  {o.label}
+                  {earRoleLabel(o.value, language)}
                 </label>
               ))}
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>โครงการอบรม EAR (EAR Training Programme) — ปีที่เข้าร่วม (พ.ศ.)</label>
-            <div className="flex gap-3">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={4}
-                value={yearInput}
-                onChange={(e) => setYearInput(e.target.value.replace(/\D/g, ''))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    addYear();
-                  }
-                }}
-                placeholder="เช่น 2567"
-                className={`${inputCls} max-w-[180px]`}
-              />
-              <button
-                type="button"
-                onClick={addYear}
-                className="border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                เพิ่มปี
-              </button>
+            <label className={labelCls}>{t('edit_profile_page_ear_training_label')}</label>
+            <div className="space-y-4">
+              {TRAINING_YEAR_GROUPS.map((g) => (
+                <div key={g.year || 'other'}>
+                  {g.year && <p className="font-semibold text-slate-800 mb-1.5">{t('edit_profile_page_year')} {g.year}</p>}
+                  <div className="flex flex-col gap-2 pl-1">
+                    {g.items.map((i) => (
+                      <label key={i.value} className="flex items-center gap-2 cursor-pointer text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={form.training_years.includes(i.value)}
+                          onChange={() => toggleInArray('training_years', i.value)}
+                          className="w-4 h-4 accent-[#1e3a8a] cursor-pointer"
+                        />
+                        {optLabel(i, language)}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
-            {form.training_years.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-3">
-                {form.training_years.map((y) => (
-                  <span key={y} className="inline-flex items-center gap-2 pl-3 pr-2 py-1 rounded-full border border-blue-200 bg-blue-50 text-[#1e3a8a] text-sm font-medium">
-                    {y}
-                    <button
-                      type="button"
-                      onClick={() => removeYear(y)}
-                      aria-label={`ลบปี ${y}`}
-                      className="w-5 h-5 rounded-full hover:bg-blue-100 flex items-center justify-center cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
         </section>
 
         {/* ================= บัญชี ================= */}
         <section className="mb-10">
-          <SectionHeading title="บัญชีผู้ใช้" />
+          <SectionHeading title={t('edit_profile_page_section_account')} />
           <div className="mb-6">
-            <label className={labelCls}>อีเมล</label>
+            <label className={labelCls}>{t('edit_profile_page_email')}</label>
             <input type="email" value={email} disabled className="w-full p-3 border border-slate-300 rounded-lg bg-slate-100 text-slate-500 cursor-not-allowed" />
-            <p className="text-xs text-slate-400 mt-1">* ไม่สามารถเปลี่ยนอีเมลได้ในหน้านี้</p>
+            <p className="text-xs text-slate-400 mt-1">{t('edit_profile_page_email_locked')}</p>
           </div>
           <div>
-            <label className={labelCls}>รหัสผ่านใหม่ (เว้นว่างไว้หากไม่ต้องการเปลี่ยน)</label>
+            <label className={labelCls}>{t('edit_profile_page_new_password')}</label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
@@ -490,7 +467,7 @@ const EditProfile = () => {
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 hover:text-[#1e3a8a] cursor-pointer"
               >
-                {showPassword ? 'ซ่อน' : 'แสดง'}
+                {showPassword ? t('edit_profile_page_hide') : t('edit_profile_page_show')}
               </button>
             </div>
           </div>
@@ -502,13 +479,13 @@ const EditProfile = () => {
             disabled={isSaving}
             className="bg-[#1e3a8a] text-white px-6 py-2.5 rounded-lg font-bold hover:bg-blue-900 transition-colors disabled:bg-slate-400 cursor-pointer"
           >
-            {isSaving ? 'กำลังบันทึก...' : 'บันทึกการเปลี่ยนแปลง'}
+            {isSaving ? t('edit_profile_page_saving') : t('edit_profile_page_save')}
           </button>
           <button
             onClick={() => navigate(-1)}
             className="bg-white text-slate-600 border border-slate-300 px-6 py-2.5 rounded-lg font-bold hover:bg-slate-50 transition-colors cursor-pointer"
           >
-            ยกเลิก
+            {t('edit_profile_page_cancel')}
           </button>
         </div>
       </div>
@@ -516,4 +493,4 @@ const EditProfile = () => {
   );
 };
 
-export default EditProfile;
+export default EditProfilePage;

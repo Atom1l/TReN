@@ -756,6 +756,12 @@ const AdminUsers = () => {
                         )}
                       </Field>
                     </Section>
+
+                    <Section title={t('profile_page_about_title')}>
+                      <Field label="" wide>
+                        {u.bio ? <span className="whitespace-pre-line font-normal text-slate-700">{u.bio}</span> : <span className="text-slate-400 font-normal">{t('profile_page_no_info')}</span>}
+                      </Field>
+                    </Section>
                   </>
                 );
               })()}
