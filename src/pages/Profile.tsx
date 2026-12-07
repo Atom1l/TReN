@@ -15,6 +15,7 @@ import {
 import {
   labelOf,
   labelWithOther,
+  labelListWithOther,
   earRoleLabel,
   groupTrainings,
   optLabel,
@@ -36,7 +37,7 @@ interface UserProfile {
   school_type: string | null;
   school_type_other: string | null;
   school_size: string | null;
-  teaching_level: string | null;
+  teaching_level: string[] | string | null; // text[] (รองรับค่าเก่าที่เป็น string)
   teaching_level_other: string | null;
   subject_group: string | null;
   subject_group_other: string | null;
@@ -62,7 +63,7 @@ const CREATE_MENU = [
 
 const SectionHeading = ({ title }: { title: string }) => (
   <div className="flex items-center gap-4 mb-4">
-    <h2 className="text-[#1e3a8a] font-bold text-2xl sm:text-3xl">{title}</h2>
+    <h2 className="text-[#1e3a8a] font-bold text-xl">{title}</h2>
     <hr className="flex-1 border-slate-200" />
   </div>
 );
@@ -70,8 +71,8 @@ const SectionHeading = ({ title }: { title: string }) => (
 const InfoRow = ({ label, value }: { label: string; value?: string | null }) => {
   if (!value) return null;
   return (
-    <li className="flex flex-col sm:flex-row sm:gap-4 text-lg sm:text-xl text-slate-700">
-      <span className="text-slate-500 sm:w-56 flex-shrink-0">{label}</span>
+    <li className="flex flex-col sm:flex-row sm:gap-3 text-slate-700">
+      <span className="text-slate-500 sm:w-48 flex-shrink-0">{label}</span>
       <span className="font-medium">{value}</span>
     </li>
   );
@@ -126,7 +127,7 @@ const Profile = () => {
   if (isLoading && !user) {
     return (
       <div className="flex-1 bg-[#F8FAFC] min-h-screen flex items-center justify-center">
-        <div className="text-[#1e3a8a] text-2xl font-bold animate-pulse">{t('loading_profile')}</div>
+        <div className="text-[#1e3a8a] text-xl font-bold animate-pulse">{t('loading_profile')}</div>
       </div>
     );
   }
@@ -134,8 +135,8 @@ const Profile = () => {
   if (!user) {
     return (
       <div className="flex-1 bg-[#F8FAFC] min-h-screen flex items-center justify-center flex-col">
-        <h2 className="text-3xl font-bold text-slate-700 mb-2">{t('profile_page_not_found')}</h2>
-        <button onClick={() => navigate(-1)} className="text-lg sm:text-xl text-[#1e3a8a] hover:underline">{t('profile_page_go_back')}</button>
+        <h2 className="text-2xl font-bold text-slate-700 mb-2">{t('profile_page_not_found')}</h2>
+        <button onClick={() => navigate(-1)} className="text-[#1e3a8a] hover:underline">{t('profile_page_go_back')}</button>
       </div>
     );
   }
@@ -168,14 +169,14 @@ const Profile = () => {
         {/* ===== Header: ชื่อ / หน่วยงาน / จังหวัด / บทบาท EAR ===== */}
         <div className="pt-0 sm:pt-24 flex flex-col sm:flex-row justify-between items-start gap-4 relative z-10">
           <div className="pt-20 pr-24 flex flex-col gap-1.5 sm:pt-0 sm:pr-0">
-            <h1 className="text-4xl sm:text-5xl font-bold text-[#1e3a8a]">
+            <h1 className="text-3xl sm:text-4xl font-bold text-[#1e3a8a]">
               {user.first_name || 'Unknown'} {user.last_name || ''}
             </h1>
 
             {user.school_name && (
-              <p className="text-slate-700 text-xl sm:text-2xl font-medium">{user.school_name}</p>
+              <p className="text-slate-700 text-base sm:text-lg font-medium">{user.school_name}</p>
             )}
-            <p className="text-slate-500 text-lg sm:text-xl">
+            <p className="text-slate-500 text-base sm:text-lg">
               {provinceLabel ? `${provinceLabel}, ${t('profile_page_country')}` : t('profile_page_country')}
             </p>
 
@@ -184,7 +185,7 @@ const Profile = () => {
                 {earRoles.map((r) => (
                   <span
                     key={r}
-                    className="px-3.5 py-1 rounded-full border border-blue-200 bg-blue-50 text-[#1e3a8a] text-base sm:text-lg font-medium"
+                    className="px-3 py-1 rounded-full border border-blue-200 bg-blue-50 text-[#1e3a8a] text-sm font-medium"
                   >
                     {earRoleLabel(r, language)}
                   </span>
@@ -196,9 +197,9 @@ const Profile = () => {
           {isOwnProfile && (
             <button
               onClick={() => navigate('/edit-profile')}
-              className="bg-[#1e3a8a] text-white px-5 py-2.5 rounded-lg flex items-center gap-2 hover:bg-blue-900 transition-colors shadow-sm text-base md:text-xl font-medium flex-shrink-0 cursor-pointer absolute right-0 top-6"
+              className="bg-[#1e3a8a] text-white px-5 py-2.5 rounded-lg flex items-center gap-2 hover:bg-blue-900 transition-colors shadow-sm text-sm md:text-lg font-medium flex-shrink-0 cursor-pointer absolute right-0 top-6"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 md:w-6 md:h-6">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5">
                 <path d="M2.695 14.763l-1.262 3.155a.5.5 0 00.65.65l3.155-1.262a4 4 0 001.343-.885L17.5 5.5a2.121 2.121 0 00-3-3L3.58 13.42a4 4 0 00-.885 1.343z" />
               </svg>
               {t('edit_profile') || 'Edit profile'}
@@ -211,21 +212,21 @@ const Profile = () => {
           <section>
             <SectionHeading title={t('profile_page_about_title')} />
             {user.bio ? (
-              <p className="text-slate-700 text-xl sm:text-2xl leading-relaxed whitespace-pre-line">{user.bio}</p>
+              <p className="text-slate-700 leading-relaxed whitespace-pre-line">{user.bio}</p>
             ) : (
-              <p className="text-slate-400 text-xl sm:text-2xl leading-relaxed">{emptyBio}</p>
+              <p className="text-slate-400 leading-relaxed">{emptyBio}</p>
             )}
           </section>
 
           {/* ===== ประสบการณ์ด้านการวิจัยและ EAR ===== */}
           <section>
             <SectionHeading title={t('profile_page_ear_title')} />
-            <ul className="list-disc pl-6 text-xl sm:text-2xl text-slate-700 marker:text-slate-400">
+            <ul className="list-disc pl-6 text-slate-700 marker:text-slate-400">
               <li>
                 <span className="font-medium">{t('profile_page_ear_training')}</span>
 
                 {trainingGroups.length === 0 ? (
-                  <p className="text-slate-400 text-lg sm:text-xl mt-1">{t('profile_page_no_training')}</p>
+                  <p className="text-slate-400 mt-1">{t('profile_page_no_training')}</p>
                 ) : (
                   <div className="mt-2 space-y-3">
                     {trainingGroups.map((g) => {
@@ -239,9 +240,9 @@ const Profile = () => {
 
                       return (
                         <div key={g.year || 'other'}>
-                          <p className="font-semibold text-slate-800 text-xl sm:text-2xl">{heading}</p>
+                          <p className="font-semibold text-slate-800">{heading}</p>
                           {subItems.length > 0 && (
-                            <ul className="list-[circle] pl-6 mt-1 space-y-1 text-lg sm:text-xl text-slate-600 marker:text-slate-400">
+                            <ul className="list-[circle] pl-6 mt-1 space-y-0.5 text-slate-600 marker:text-slate-400">
                               {subItems.map((i) => (
                                 <li key={i.value}>{optLabel(i, language)}</li>
                               ))}
@@ -259,7 +260,7 @@ const Profile = () => {
           {/* ===== บทบาท ===== */}
           <section>
             <SectionHeading title={t('profile_page_roles_title')} />
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               <InfoRow
                 label={t('profile_page_current_role')}
                 value={
@@ -272,7 +273,7 @@ const Profile = () => {
               <InfoRow label={t('profile_page_rank')} value={labelOf(TEACHER_RANKS, user.rank, language)} />
               <InfoRow label={t('profile_page_school_type')} value={labelWithOther(SCHOOL_TYPES, user.school_type, user.school_type_other, language)} />
               <InfoRow label={t('profile_page_school_size')} value={labelOf(SCHOOL_SIZES, user.school_size, language)} />
-              <InfoRow label={t('profile_page_teaching_level')} value={labelWithOther(TEACHING_LEVELS, user.teaching_level, user.teaching_level_other, language)} />
+              <InfoRow label={t('profile_page_teaching_level')} value={labelListWithOther(TEACHING_LEVELS, user.teaching_level, user.teaching_level_other, language)} />
               <InfoRow label={t('profile_page_subject_group')} value={labelWithOther(SUBJECT_GROUPS, user.subject_group, user.subject_group_other, language)} />
             </ul>
           </section>
@@ -283,14 +284,14 @@ const Profile = () => {
       {canCreate && (
         <div className="fixed bottom-8 right-8 z-50 flex flex-col items-end gap-3">
           {isFabOpen && (
-            <div className="bg-white rounded-2xl shadow-[0_0_20px_rgba(0,0,0,0.1)] border border-slate-100 p-2 flex flex-col w-72 animate-fade-in-up">
+            <div className="bg-white rounded-2xl shadow-[0_0_20px_rgba(0,0,0,0.1)] border border-slate-100 p-2 flex flex-col w-64 animate-fade-in-up">
               {CREATE_MENU.map((item) => (
                 <button
                   key={item.key}
                   onClick={() => { setIsFabOpen(false); navigate(item.path); }}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 rounded-xl text-left text-base sm:text-lg text-slate-700 font-medium transition-colors cursor-pointer"
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 rounded-xl text-left text-slate-700 font-medium transition-colors cursor-pointer"
                 >
-                  <span className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${item.color}`}>
+                  <span className={`w-8 h-8 rounded-full flex items-center justify-center ${item.color}`}>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                     </svg>

@@ -17,17 +17,18 @@ import {
   type Option,
   optLabel,
   earRoleLabel,
+  toArray,
   PROVINCE_OPTIONS,
   SELECTABLE_EAR_ROLES,
 } from '../constants/ProfileOptions';
 
 const inputCls =
-  'w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#1e3a8a] focus:outline-none bg-white text-lg sm:text-xl';
-const labelCls = 'block text-slate-500 font-semibold text-lg sm:text-xl mb-2';
+  'w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#1e3a8a] focus:outline-none bg-white';
+const labelCls = 'block text-slate-500 font-semibold mb-2';
 
 const SectionHeading = ({ title }: { title: string }) => (
   <div className="flex items-center gap-4 mb-5">
-    <h2 className="text-[#1e3a8a] font-bold text-2xl sm:text-3xl">{title}</h2>
+    <h2 className="text-[#1e3a8a] font-bold text-xl">{title}</h2>
     <hr className="flex-1 border-slate-200" />
   </div>
 );
@@ -44,7 +45,7 @@ interface FormState {
   school_size: string;
   professional_status: string;
   rank: string;
-  teaching_level: string;
+  teaching_level: string[];
   teaching_level_other: string;
   subject_group: string;
   subject_group_other: string;
@@ -57,7 +58,7 @@ const emptyForm: FormState = {
   first_name: '', last_name: '', phone: '', bio: '',
   school_name: '', province: '', school_type: '', school_type_other: '', school_size: '',
   professional_status: '', rank: '',
-  teaching_level: '', teaching_level_other: '', subject_group: '', subject_group_other: '',
+  teaching_level: [], teaching_level_other: '', subject_group: '', subject_group_other: '',
   ear_roles: [], training_years: [], password: '',
 };
 
@@ -127,7 +128,7 @@ const EditProfilePage = () => {
         school_size: d.school_size || '',
         professional_status: d.professional_status || '',
         rank: d.rank || '',
-        teaching_level: d.teaching_level || '',
+        teaching_level: toArray(d.teaching_level),
         teaching_level_other: d.teaching_level_other || '',
         subject_group: d.subject_group || '',
         subject_group_other: d.subject_group_other || '',
@@ -168,7 +169,7 @@ const EditProfilePage = () => {
   };
 
   // สลับค่าใน array (ใช้กับ ear_roles และ training_years)
-  const toggleInArray = (field: 'ear_roles' | 'training_years', value: string) => {
+  const toggleInArray = (field: 'ear_roles' | 'training_years' | 'teaching_level', value: string) => {
     setForm((prev) => ({
       ...prev,
       [field]: prev[field].includes(value)
@@ -222,8 +223,8 @@ const EditProfilePage = () => {
           school_size: nz(form.school_size),
           professional_status: nz(form.professional_status),
           rank: nz(form.rank), // enum teacher_rank: ส่ง null เมื่อไม่ได้เลือก
-          teaching_level: nz(form.teaching_level),
-          teaching_level_other: form.teaching_level === 'other' ? nz(form.teaching_level_other) : null,
+          teaching_level: form.teaching_level, // text[]
+          teaching_level_other: form.teaching_level.includes('other') ? nz(form.teaching_level_other) : null,
           subject_group: nz(form.subject_group),
           subject_group_other: form.subject_group === 'other' ? nz(form.subject_group_other) : null,
           ear_roles: form.ear_roles.length > 0 ? form.ear_roles : [NO_ROLE],
@@ -287,7 +288,7 @@ const EditProfilePage = () => {
   if (isLoading) {
     return (
       <div className="flex-1 bg-[#F8FAFC] min-h-screen flex items-center justify-center">
-        <div className="text-[#1e3a8a] text-2xl font-bold animate-pulse">{t('loading_profile')}</div>
+        <div className="text-[#1e3a8a] text-xl font-bold animate-pulse">{t('loading_profile')}</div>
       </div>
     );
   }
@@ -304,7 +305,7 @@ const EditProfilePage = () => {
     <div className="flex-1 bg-[#F8FAFC] min-h-screen pb-24 relative">
       {alertInfo.show && (
         <div
-          className={`fixed top-6 left-1/2 -translate-x-1/2 z-[200] px-6 py-3.5 rounded-xl shadow-lg text-white text-lg sm:text-xl font-semibold ${
+          className={`fixed top-6 left-1/2 -translate-x-1/2 z-[200] px-6 py-3.5 rounded-xl shadow-lg text-white font-semibold ${
             alertInfo.type === 'success' ? 'bg-emerald-500' : 'bg-red-500'
           }`}
         >
@@ -312,21 +313,21 @@ const EditProfilePage = () => {
         </div>
       )}
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-10">
+      <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-10">
         <button
           onClick={() => navigate(-1)}
-          className="text-slate-500 hover:text-[#1e3a8a] text-base sm:text-lg font-medium mb-3 cursor-pointer"
+          className="text-slate-500 hover:text-[#1e3a8a] text-sm font-medium mb-3 cursor-pointer"
         >
           {t('edit_profile_page_back')}
         </button>
-        <h1 className="text-4xl sm:text-5xl font-bold text-[#1e3a8a] mb-10">{t('edit_profile_page_title')}</h1>
+        <h1 className="text-3xl font-bold text-[#1e3a8a] mb-10">{t('edit_profile_page_title')}</h1>
 
         {/* ================= ข้อมูลส่วนตัว ================= */}
         <section className="mb-10">
           <SectionHeading title={t('edit_profile_page_section_personal')} />
 
           <div className="flex items-center gap-6 mb-6">
-            <div className="w-20 h-20 bg-[#1e3a8a] rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-md overflow-hidden">
+            <div className="w-20 h-20 bg-[#1e3a8a] rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-md overflow-hidden">
               {displayImage ? (
                 <img src={displayImage} alt="Profile" className="w-full h-full object-cover" />
               ) : (
@@ -336,11 +337,11 @@ const EditProfilePage = () => {
             <input type="file" ref={fileInputRef} className="hidden" accept="image/jpeg, image/png, image/webp" onChange={handleFileChange} />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-base sm:text-lg font-semibold hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
+              className="border border-slate-300 text-slate-600 px-4 py-2 rounded-lg text-sm font-semibold hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
             >
               {t('edit_profile_page_change_photo')}
             </button>
-            {selectedFile && <span className="text-sm sm:text-base text-emerald-600 font-medium">{t('edit_profile_page_file_selected')} {selectedFile.name}</span>}
+            {selectedFile && <span className="text-xs text-emerald-600 font-medium">{t('edit_profile_page_file_selected')} {selectedFile.name}</span>}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -391,7 +392,34 @@ const EditProfilePage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {renderSelect(t('edit_profile_page_professional_status'), 'professional_status', PROFESSIONAL_STATUSES, t('edit_profile_page_select_professional_status'))}
             {renderSelect(t('edit_profile_page_rank'), 'rank', TEACHER_RANKS, t('edit_profile_page_select_rank'))}
-            {renderSelectWithOther(t('edit_profile_page_teaching_level'), 'teaching_level', 'teaching_level_other', TEACHING_LEVELS, t('edit_profile_page_select_teaching_level'))}
+            {/* ระดับที่สอน: เลือกได้หลายระดับ */}
+            <div className="md:col-span-2">
+              <label className={labelCls}>{t('edit_profile_page_teaching_level')}</label>
+              <p className="text-slate-400 text-sm mb-3">{t('edit_profile_page_multi_hint')}</p>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-x-8">
+                {TEACHING_LEVELS.map((o) => (
+                  <label key={o.value} className="flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={form.teaching_level.includes(o.value)}
+                      onChange={() => toggleInArray('teaching_level', o.value)}
+                      className="w-4 h-4 accent-[#1e3a8a] cursor-pointer"
+                    />
+                    {optLabel(o, language)}
+                  </label>
+                ))}
+              </div>
+              {form.teaching_level.includes('other') && (
+                <input
+                  type="text"
+                  name="teaching_level_other"
+                  value={form.teaching_level_other}
+                  onChange={handleChange}
+                  placeholder={t('edit_profile_page_other_placeholder')}
+                  className={`${inputCls} mt-3`}
+                />
+              )}
+            </div>
             {renderSelectWithOther(t('edit_profile_page_subject_group'), 'subject_group', 'subject_group_other', SUBJECT_GROUPS, t('edit_profile_page_select_subject_group'))}
           </div>
         </section>
@@ -404,12 +432,12 @@ const EditProfilePage = () => {
             <label className={labelCls}>{t('edit_profile_page_ear_current_roles')}</label>
             <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-x-8">
               {SELECTABLE_EAR_ROLES.map((o) => (
-                <label key={o.value} className="flex items-center gap-2.5 cursor-pointer text-lg sm:text-xl text-slate-700 font-medium">
+                <label key={o.value} className="flex items-center gap-2 cursor-pointer text-slate-700 font-medium">
                   <input
                     type="checkbox"
                     checked={form.ear_roles.includes(o.value)}
                     onChange={() => toggleInArray('ear_roles', o.value)}
-                    className="w-5 h-5 accent-[#1e3a8a] cursor-pointer"
+                    className="w-4 h-4 accent-[#1e3a8a] cursor-pointer"
                   />
                   {earRoleLabel(o.value, language)}
                 </label>
@@ -422,15 +450,15 @@ const EditProfilePage = () => {
             <div className="space-y-4">
               {TRAINING_YEAR_GROUPS.map((g) => (
                 <div key={g.year || 'other'}>
-                  {g.year && <p className="font-semibold text-xl sm:text-2xl text-slate-800 mb-1.5">{t('edit_profile_page_year')} {g.year}</p>}
+                  {g.year && <p className="font-semibold text-slate-800 mb-1.5">{t('edit_profile_page_year')} {g.year}</p>}
                   <div className="flex flex-col gap-2 pl-1">
                     {g.items.map((i) => (
-                      <label key={i.value} className="flex items-center gap-2.5 cursor-pointer text-lg sm:text-xl text-slate-700">
+                      <label key={i.value} className="flex items-center gap-2 cursor-pointer text-slate-700">
                         <input
                           type="checkbox"
                           checked={form.training_years.includes(i.value)}
                           onChange={() => toggleInArray('training_years', i.value)}
-                          className="w-5 h-5 accent-[#1e3a8a] cursor-pointer"
+                          className="w-4 h-4 accent-[#1e3a8a] cursor-pointer"
                         />
                         {optLabel(i, language)}
                       </label>
@@ -447,8 +475,8 @@ const EditProfilePage = () => {
           <SectionHeading title={t('edit_profile_page_section_account')} />
           <div className="mb-6">
             <label className={labelCls}>{t('edit_profile_page_email')}</label>
-            <input type="email" value={email} disabled className="w-full p-3 border border-slate-300 rounded-lg bg-slate-100 text-slate-500 text-lg sm:text-xl cursor-not-allowed" />
-            <p className="text-sm sm:text-base text-slate-400 mt-1">{t('edit_profile_page_email_locked')}</p>
+            <input type="email" value={email} disabled className="w-full p-3 border border-slate-300 rounded-lg bg-slate-100 text-slate-500 cursor-not-allowed" />
+            <p className="text-xs text-slate-400 mt-1">{t('edit_profile_page_email_locked')}</p>
           </div>
           <div>
             <label className={labelCls}>{t('edit_profile_page_new_password')}</label>
@@ -460,12 +488,12 @@ const EditProfilePage = () => {
                 onChange={handleChange}
                 placeholder="••••••••"
                 autoComplete="new-password"
-                className={`${inputCls} pr-24`}
+                className={`${inputCls} pr-20`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-base sm:text-lg text-slate-500 hover:text-[#1e3a8a] cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500 hover:text-[#1e3a8a] cursor-pointer"
               >
                 {showPassword ? t('edit_profile_page_hide') : t('edit_profile_page_show')}
               </button>
@@ -477,13 +505,13 @@ const EditProfilePage = () => {
           <button
             onClick={handleSave}
             disabled={isSaving}
-            className="bg-[#1e3a8a] text-white px-7 py-3 rounded-lg text-lg sm:text-xl font-bold hover:bg-blue-900 transition-colors disabled:bg-slate-400 cursor-pointer"
+            className="bg-[#1e3a8a] text-white px-6 py-2.5 rounded-lg font-bold hover:bg-blue-900 transition-colors disabled:bg-slate-400 cursor-pointer"
           >
             {isSaving ? t('edit_profile_page_saving') : t('edit_profile_page_save')}
           </button>
           <button
             onClick={() => navigate(-1)}
-            className="bg-white text-slate-600 border border-slate-300 px-7 py-3 rounded-lg text-lg sm:text-xl font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+            className="bg-white text-slate-600 border border-slate-300 px-6 py-2.5 rounded-lg font-bold hover:bg-slate-50 transition-colors cursor-pointer"
           >
             {t('edit_profile_page_cancel')}
           </button>

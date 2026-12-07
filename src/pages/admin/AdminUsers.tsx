@@ -15,6 +15,7 @@ import {
 import {
   labelOf,
   labelWithOther,
+  labelListWithOther,
   earRoleLabel,
   groupTrainings,
   optLabel,
@@ -40,7 +41,7 @@ interface UserData {
   school_type: string | null;
   school_type_other: string | null;
   school_size: string | null;
-  teaching_level: string | null;
+  teaching_level: string[] | string | null; // text[] (รองรับค่าเก่าที่เป็น string)
   teaching_level_other: string | null;
   subject_group: string | null;
   subject_group_other: string | null;
@@ -722,7 +723,7 @@ const AdminUsers = () => {
                     <Section title={t('edit_profile_page_section_professional')}>
                       <Field label={t('profile_page_professional_status')}>{labelOf(PROFESSIONAL_STATUSES, u.professional_status, language) || dash}</Field>
                       <Field label={t('academic_rank') || 'Academic Rank'}>{getRankName(u.rank)}</Field>
-                      <Field label={t('profile_page_teaching_level')}>{labelWithOther(TEACHING_LEVELS, u.teaching_level, u.teaching_level_other, language) || dash}</Field>
+                      <Field label={t('profile_page_teaching_level')}>{labelListWithOther(TEACHING_LEVELS, u.teaching_level, u.teaching_level_other, language) || dash}</Field>
                       <Field label={t('profile_page_subject_group')}>{labelWithOther(SUBJECT_GROUPS, u.subject_group, u.subject_group_other, language) || dash}</Field>
                     </Section>
 
@@ -758,8 +759,17 @@ const AdminUsers = () => {
                     </Section>
 
                     <Section title={t('profile_page_about_title')}>
-                      <Field label="" wide>
+                      <Field label={t('profile_page_about_title')} wide>
                         {u.bio ? <span className="whitespace-pre-line font-normal text-slate-700">{u.bio}</span> : <span className="text-slate-400 font-normal">{t('profile_page_no_info')}</span>}
+                      </Field>
+                    </Section>
+
+                    <Section title={t('admin_users_activity')}>
+                      <Field label={t('total_blogs') || 'Total Blogs'}>
+                        {isStatsLoading ? '...' : `${userStats.blogs} ${t('post_count') || 'Posts'}`}
+                      </Field>
+                      <Field label={t('total_showcases') || 'Total Showcases'}>
+                        {isStatsLoading ? '...' : `${userStats.showcases} ${t('showcase_count') || 'Works'}`}
                       </Field>
                     </Section>
                   </>

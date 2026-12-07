@@ -181,9 +181,9 @@ function CheckItem({
 
 // เลือก/ยกเลิกรายการใน checkbox หลายตัว
 // ตัวเลือก "exclusive" (เช่น ยังไม่มีบทบาท, ไม่แน่ใจ) จะเลือกพร้อมตัวอื่นไม่ได้
-const toggleExclusive = (list: string[], value: string, exclusive: string): string[] => {
+const toggleExclusive = (list: string[], value: string, exclusive?: string): string[] => {
   if (list.includes(value)) return list.filter((x) => x !== value);
-  if (value === exclusive) return [exclusive];
+  if (exclusive && value === exclusive) return [exclusive];
   return [...list.filter((x) => x !== exclusive), value];
 };
 
@@ -203,7 +203,7 @@ const initialForm = {
   school_type: '',
   school_type_other: '',
   school_size: '',
-  teaching_level: '',
+  teaching_level: [] as string[], // เลือกได้หลายระดับ (คอลัมน์ text[])
   teaching_level_other: '',
   subject_group: '',
   subject_group_other: '',
@@ -296,7 +296,7 @@ export default function AuthPage({ defaultTab = 'login' }: { defaultTab?: 'login
           }
     );
 
-  const toggleMulti = (field: 'training_years' | 'ear_roles', value: string, exclusive: string) =>
+  const toggleMulti = (field: 'training_years' | 'ear_roles' | 'teaching_level', value: string, exclusive?: string) =>
     setFormData((prev) => ({ ...prev, [field]: toggleExclusive(prev[field], value, exclusive) }));
 
   const switchMode = (next: Mode) => {
@@ -368,7 +368,7 @@ export default function AuthPage({ defaultTab = 'login' }: { defaultTab?: 'login
       return showAlert('warning', tr('กรุณาเลือกประเภทโรงเรียน', 'Please select a school type'));
     if (formData.school_type === OTHER && !formData.school_type_other.trim())
       return showAlert('warning', tr('กรุณาระบุประเภทโรงเรียน', 'Please specify the school type'));
-    if (formData.teaching_level === OTHER && !formData.teaching_level_other.trim())
+    if (formData.teaching_level.includes(OTHER) && !formData.teaching_level_other.trim())
       return showAlert('warning', tr('กรุณาระบุระดับที่สอน', 'Please specify the teaching level'));
     if (formData.subject_group === OTHER && !formData.subject_group_other.trim())
       return showAlert('warning', tr('กรุณาระบุกลุ่มวิชาที่สอน', 'Please specify the subject group'));
@@ -425,8 +425,8 @@ export default function AuthPage({ defaultTab = 'login' }: { defaultTab?: 'login
             school_type: formData.school_type,
             school_type_other: otherText(formData.school_type, formData.school_type_other),
             school_size: emptyToNull(formData.school_size),
-            teaching_level: emptyToNull(formData.teaching_level),
-            teaching_level_other: otherText(formData.teaching_level, formData.teaching_level_other),
+            teaching_level: formData.teaching_level, // text[] — เลือกได้หลายระดับ
+            teaching_level_other: formData.teaching_level.includes(OTHER) ? emptyToNull(formData.teaching_level_other) : null,
             subject_group: emptyToNull(formData.subject_group),
             subject_group_other: otherText(formData.subject_group, formData.subject_group_other),
             member_type: formData.member_type,
@@ -718,21 +718,39 @@ export default function AuthPage({ defaultTab = 'login' }: { defaultTab?: 'login
                 {/* ส่วนที่ 4: การสอน */}
                 <div className="space-y-5">
                   <h2 className="text-xl font-bold text-slate-800">{tr('ข้อมูลการสอน', 'Teaching Information')}</h2>
+                  {/* ระดับที่สอน: เลือกได้หลายระดับ (ครูบางท่านสอนทั้งประถมและมัธยม) */}
+                  <div>
+                    <label className={labelCls}>{t('teaching_level') || 'ระดับที่สอน'}</label>
+                    <p className="text-slate-500 text-sm mb-3">
+                      {tr('เลือกได้มากกว่า 1 ระดับ (กรณีสอนหลายระดับ)', 'You can select more than one level')}
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {levelOptions.map((o) => (
+                        <CheckItem
+                          key={o.value}
+                          label={o.label}
+                          checked={formData.teaching_level.includes(o.value)}
+                          onChange={() => toggleMulti('teaching_level', o.value)}
+                        />
+                      ))}
+                    </div>
+
+                    {formData.teaching_level.includes(OTHER) && (
+                      <div className="mt-3">
+                        <label className={labelCls}>{tr('โปรดระบุระดับที่สอน', 'Please specify teaching level')}<Req /></label>
+                        <input
+                          type="text"
+                          value={formData.teaching_level_other}
+                          onChange={(e) => setField('teaching_level_other', e.target.value)}
+                          maxLength={100}
+                          placeholder={tr('เช่น ปฐมวัย, อนุบาล', 'e.g. early childhood')}
+                          className={inputCls}
+                        />
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
-                    <Dropdown
-                      label={t('teaching_level') || 'ระดับที่สอน'}
-                      placeholder={tr('เลือกระดับที่สอน', 'Select teaching level')}
-                      options={levelOptions}
-                      value={formData.teaching_level}
-                      onChange={(v) => setField('teaching_level', v)}
-                      emptyText={emptyText}
-                      other={{
-                        value: formData.teaching_level_other,
-                        onChange: (v) => setField('teaching_level_other', v),
-                        label: tr('โปรดระบุระดับที่สอน', 'Please specify teaching level'),
-                        placeholder: tr('เช่น ปฐมวัย, อนุบาล', 'e.g. early childhood'),
-                      }}
-                    />
                     <Dropdown
                       label={t('subject_group') || 'กลุ่มวิชาที่สอน'}
                       placeholder={tr('เลือกกลุ่มวิชา', 'Select subject group')}

@@ -1848,8 +1848,8 @@ const translations = {
     admin_users_delete_failed: 'ลบบัญชีไม่สำเร็จ',
     admin_users_load_failed: 'ไม่สามารถโหลดรายชื่อผู้ใช้งานได้',
 
-    pdpa_consent: 'ข้าพเจ้ายินยอมให้เครือข่าย TReN จัดเก็บและใช้ข้อมูลนี้เพื่อการประชาสัมพันธ์กิจกรรม คลังความรู้ และการประสานงานภายในเครือข่ายตามนโยบายความเป็นส่วนตัว (PDPA)',
-    pdpa_required: 'กรุณาติ๊กยินยอมนโยบายความเป็นส่วนตัว (PDPA) ก่อนสมัครสมาชิก',
+    // Teaching Level Multi-select
+    edit_profile_page_multi_hint: 'เลือกได้มากกว่า 1 รายการ (กรณีสอนหลายระดับ)',
   },
   en: {
     translating: 'Translating...',
@@ -3679,8 +3679,8 @@ const translations = {
     admin_users_delete_failed: 'Failed to delete account',
     admin_users_load_failed: 'Unable to load users',
 
-    pdpa_consent: 'I consent to the TReN network collecting and using this information for activity announcements, knowledge repository, and internal network coordination in accordance with the Privacy Policy (PDPA).',
-    pdpa_required: 'Please accept the Privacy Policy (PDPA) before registering.',
+    // Teaching Level Multi-select
+    edit_profile_page_multi_hint: 'You can select more than one (if you teach multiple levels)',
   }
 };
 

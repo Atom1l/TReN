@@ -45,6 +45,22 @@ export const labelWithOther = (
   return labelOf(options, value, lang);
 };
 
+/** teaching_level เป็น text[] (รองรับค่าเก่าที่ยังเป็น string เดี่ยว ๆ ด้วย) → รายการ value */
+export const toArray = (v: string | string[] | null | undefined): string[] =>
+  Array.isArray(v) ? v : v ? [v] : [];
+
+/** ใช้กับ field แบบเลือกได้หลายค่า + "อื่น ๆ" เช่น teaching_level → "ประถมศึกษา, มัธยมศึกษา" */
+export const labelListWithOther = (
+  options: readonly Option[],
+  values: string | string[] | null | undefined,
+  other?: string | null,
+  lang = 'th'
+): string =>
+  toArray(values)
+    .map((v) => labelWithOther(options, v, other, lang))
+    .filter(Boolean)
+    .join(', ');
+
 /* ---------- จังหวัด ---------- */
 // ชื่อภาษาอังกฤษสร้างจาก value เช่น 'chiang_mai' -> 'Chiang Mai'
 const toTitleCase = (value: string): string =>
