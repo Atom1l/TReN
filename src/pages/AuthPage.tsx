@@ -158,21 +158,24 @@ function Dropdown({
 
 /* ---------- Checkbox card ---------- */
 function CheckItem({
-  label, checked, onChange,
-}: { label: string; checked: boolean; onChange: () => void }) {
+  label, checked, onChange, disabled = false,
+}: { label: string; checked: boolean; onChange: () => void; disabled?: boolean }) {
   return (
     <label
-      className={`flex items-center gap-3 px-4 py-2.5 border-2 rounded-xl cursor-pointer transition-all ${
-        checked
-          ? 'border-primary bg-primary/5 text-primary'
-          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+      className={`flex items-center gap-3 px-4 py-2.5 border-2 rounded-xl transition-all ${
+        disabled
+          ? 'border-slate-100 bg-slate-50 text-slate-400 cursor-not-allowed opacity-60'
+          : checked
+          ? 'border-primary bg-primary/5 text-primary cursor-pointer'
+          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 cursor-pointer'
       }`}
     >
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
-        className="w-5 h-5 accent-primary cursor-pointer shrink-0"
+        className="w-5 h-5 accent-primary shrink-0 disabled:cursor-not-allowed"
       />
       <span className="font-medium">{label}</span>
     </label>
@@ -725,14 +728,20 @@ export default function AuthPage({ defaultTab = 'login' }: { defaultTab?: 'login
                       {tr('เลือกได้มากกว่า 1 ระดับ (กรณีสอนหลายระดับ)', 'You can select more than one level')}
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {levelOptions.map((o) => (
-                        <CheckItem
-                          key={o.value}
-                          label={o.label}
-                          checked={formData.teaching_level.includes(o.value)}
-                          onChange={() => toggleMulti('teaching_level', o.value)}
-                        />
-                      ))}
+                      {levelOptions.map((o) => {
+                        const isOtherSelected = formData.teaching_level.includes(OTHER);
+                        const isDisabled = isOtherSelected && o.value !== OTHER;
+
+                        return (
+                          <CheckItem
+                            key={o.value}
+                            label={o.label}
+                            checked={formData.teaching_level.includes(o.value)}
+                            disabled={isDisabled}
+                            onChange={() => toggleMulti('teaching_level', o.value, OTHER)}
+                          />
+                        );
+                      })}
                     </div>
 
                     {formData.teaching_level.includes(OTHER) && (
